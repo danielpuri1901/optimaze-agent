@@ -1,0 +1,102 @@
+[
+  {
+    "name": "enlight_hard",
+    "solve_time_s": 0.007158417021855712,
+    "objective": 37.0,
+    "gap": 0.0,
+    "bb_nodes": 0.0,
+    "status": 2,
+    "hit_time_limit": false,
+    "error": null
+  },
+  {
+    "name": "gen-ip054",
+    "solve_time_s": 120.01416625001002,
+    "objective": 6840.965641792,
+    "gap": 0.004184981706481999,
+    "bb_nodes": 6200607.0,
+    "status": 9,
+    "hit_time_limit": true,
+    "error": null
+  },
+  {
+    "name": "markshare2",
+    "solve_time_s": 120.00987095799064,
+    "objective": 17.0,
+    "gap": 1.0,
+    "bb_nodes": 5507111.0,
+    "status": 9,
+    "hit_time_limit": true,
+    "error": null
+  },
+  {
+    "name": "markshare_4_0",
+    "solve_time_s": 0.33375395799521357,
+    "objective": 1.0,
+    "gap": 0.0,
+    "bb_nodes": 8323.0,
+    "status": 2,
+    "hit_time_limit": false,
+    "error": null
+  },
+  {
+    "name": "neos-3046615-murg",
+    "solve_time_s": 9.600197374995332,
+    "objective": 1600.0,
+    "gap": 0.0,
+    "bb_nodes": 29224.0,
+    "status": 2,
+    "hit_time_limit": false,
+    "error": null
+  },
+  {
+    "name": "neos5",
+    "solve_time_s": 38.64536649998627,
+    "objective": 15.0,
+    "gap": 0.0,
+    "bb_nodes": 250909.0,
+    "status": 2,
+    "hit_time_limit": false,
+    "error": null
+  },
+  {
+    "name": "neos859080",
+    "solve_time_s": 0.21625466700061224,
+    "objective": null,
+    "gap": Infinity,
+    "bb_nodes": 78.0,
+    "status": 3,
+    "hit_time_limit": false,
+    "error": null
+  },
+  {
+    "name": "pk1",
+    "solve_time_s": 11.589989208005136,
+    "objective": 11.0,
+    "gap": 0.0,
+    "bb_nodes": 197813.0,
+    "status": 2,
+    "hit_time_limit": false,
+    "error": null
+  },
+  {
+    "name": "sp150x300d",
+    "solve_time_s": 0.03949470800580457,
+    "objective": 69.0,
+    "gap": 0.0,
+    "bb_nodes": 1.0,
+    "status": 2,
+    "hit_time_limit": false,
+    "error": null
+  },
+  {
+    "name": "timtab1",
+    "solve_time_s": 30.135570957994787,
+    "objective": 764771.99999978,
+    "gap": 3.044445189598163e-16,
+    "bb_nodes": 73552.0,
+    "status": 2,
+    "hit_time_limit": false,
+    "error": null
+  }
+]

@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+*.egg
+.eggs/
+
+# Virtual envs
+.venv/
+venv/
+env/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Gurobi
+gurobi.log
+*.lp.gz
+*.sol
+
+# Optimaze artifacts (regenerated)
+src/optimaze/artifacts/*.pt
+src/optimaze/artifacts/*.faiss
+src/optimaze/artifacts/*.parquet
+optimaze_out/
+
+# Logs / data (catalog/baselines kept; logs not)
+data/logs/
+
+# Notebook checkpoints
+.ipynb_checkpoints/
+
+# Local secrets
+.env
+*.key
