@@ -59,10 +59,10 @@ dev = [
 optimaze = "optimaze.cli:app"
 
 [project.urls]
-Homepage = "https://github.com/danielpuri/optimaze"
-Documentation = "https://github.com/danielpuri/optimaze#readme"
-Repository = "https://github.com/danielpuri/optimaze"
-Issues = "https://github.com/danielpuri/optimaze/issues"
+Homepage = "https://github.com/danielpuri1901/optimaze-agent"
+Documentation = "https://github.com/danielpuri1901/optimaze-agent#readme"
+Repository = "https://github.com/danielpuri1901/optimaze-agent"
+Issues = "https://github.com/danielpuri1901/optimaze-agent/issues"
 
 [build-system]
 requires = ["hatchling"]
