@@ -1,0 +1,178 @@
+"""Unit tests for ``optimaze.cli``."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pytest
+from typer.testing import CliRunner
+
+from optimaze import cli as cli_mod
+from optimaze.core.trial_store import TrialOutcome
+
+runner = CliRunner()
+
+
+@dataclass
+class _FakeResult:
+    best_config: dict[str, Any]
+    best_outcome: TrialOutcome
+    baseline_outcome: TrialOutcome | None
+    improvement_pct: float
+    rationale: str
+    trials: list[TrialOutcome]
+    stopped_reason: str
+
+
+def _fake_outcome() -> TrialOutcome:
+    from datetime import datetime, timezone
+
+    return TrialOutcome(
+        trial_id="t1",
+        instance_id="toy",
+        config={"Method": 1},
+        config_hash="h",
+        solve_time_s=0.5,
+        objective=1.0,
+        gap=0.0,
+        bb_nodes=1,
+        status=2,
+        hit_time_limit=False,
+        error=None,
+        started_at=datetime.now(timezone.utc),
+        duration_wall_s=0.5,
+        log_path=None,
+        rationale=None,
+    )
+
+
+class _FakeOrch:
+    last_init_kwargs: dict[str, Any] = {}
+
+    def __init__(self, **kwargs: Any) -> None:
+        type(self).last_init_kwargs = kwargs
+        self.kwargs = kwargs
+
+    def tune(self, model_path: Path, **kwargs: Any) -> _FakeResult:
+        out = _fake_outcome()
+        return _FakeResult(
+            best_config=dict(out.config),
+            best_outcome=out,
+            baseline_outcome=out,
+            improvement_pct=42.0,
+            rationale="ok",
+            trials=[out],
+            stopped_reason="max_trials",
+        )
+
+
+def test_version_prints_version() -> None:
+    result = runner.invoke(cli_mod.app, ["version"])
+    assert result.exit_code == 0
+    assert "0.4.0" in result.stdout
+
+
+def test_eval_is_placeholder() -> None:
+    result = runner.invoke(cli_mod.app, ["eval"])
+    assert result.exit_code == 1
+    assert "Phase 5" in result.stdout
+
+
+def test_tune_missing_model(tmp_path: Path) -> None:
+    missing = tmp_path / "nope.mps"
+    result = runner.invoke(cli_mod.app, ["tune", str(missing)])
+    assert result.exit_code == 2
+    assert "not found" in result.stdout.lower()
+
+
+def test_tune_runs_end_to_end(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model = tmp_path / "toy.mps"
+    model.write_text("dummy")
+    monkeypatch.setattr(cli_mod, "Orchestrator", _FakeOrch)
+    monkeypatch.setattr(cli_mod, "build_client", lambda backend, **kw: _StubLLM())
+
+    result = runner.invoke(
+        cli_mod.app,
+        [
+            "tune",
+            str(model),
+            "--budget",
+            "10",
+            "--max-trials",
+            "2",
+            "--output",
+            str(tmp_path / "out"),
+            "--llm",
+            "anthropic",
+        ],
+    )
+    assert result.exit_code == 0, result.stdout
+    assert "done" in result.stdout
+    # llm_client was passed in because --use-llm defaults to True.
+    assert _FakeOrch.last_init_kwargs.get("llm_client") is not None
+
+
+def test_tune_no_llm_flag_disables_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model = tmp_path / "toy.mps"
+    model.write_text("dummy")
+    monkeypatch.setattr(cli_mod, "Orchestrator", _FakeOrch)
+
+    called = {"build": 0}
+
+    def _build(backend: str, **kw: Any) -> Any:
+        called["build"] += 1
+        return _StubLLM()
+
+    monkeypatch.setattr(cli_mod, "build_client", _build)
+
+    result = runner.invoke(
+        cli_mod.app,
+        [
+            "tune",
+            str(model),
+            "--no-llm",
+            "--output",
+            str(tmp_path / "out"),
+        ],
+    )
+    assert result.exit_code == 0
+    assert _FakeOrch.last_init_kwargs.get("llm_client") is None
+    assert called["build"] == 0
+
+
+def test_tune_with_repo_skips_when_committer_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model = tmp_path / "toy.mps"
+    model.write_text("dummy")
+    monkeypatch.setattr(cli_mod, "Orchestrator", _FakeOrch)
+    monkeypatch.setattr(cli_mod, "build_client", lambda backend, **kw: _StubLLM())
+
+    result = runner.invoke(
+        cli_mod.app,
+        [
+            "tune",
+            str(model),
+            "--no-llm",
+            "--repo",
+            "git@example.com:foo/bar.git",
+            "--output",
+            str(tmp_path / "out"),
+        ],
+    )
+    # Should not crash even if GitCommitter is missing.
+    assert result.exit_code == 0
+
+
+class _StubLLM:
+    name = "stub"
+    supports_soft_prefix = False
+
+    def generate(self, *args: Any, **kwargs: Any) -> str:  # pragma: no cover
+        return "{}"

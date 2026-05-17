@@ -84,6 +84,7 @@ ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["E501"]
+"src/optimaze/cli.py" = ["B008"]
 
 [tool.mypy]
 python_version = "3.10"
