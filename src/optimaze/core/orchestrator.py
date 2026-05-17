@@ -33,6 +33,14 @@ if TYPE_CHECKING:
     from concurrent.futures import Future
 
 
+def _instance_id_from_path(path: Path) -> str:
+    name = path.name
+    for suffix in (".mps.gz", ".lp.gz", ".mps", ".lp", ".py"):
+        if name.endswith(suffix):
+            return name[: -len(suffix)]
+    return path.stem
+
+
 @dataclass
 class TuningResult:
     best_config: dict[str, Any]
@@ -155,7 +163,7 @@ class Orchestrator:
         )
         max_n = int(max_trials if max_trials is not None else self.config.default_max_trials)
         effective_seed = seed if seed is not None else self.config.seed
-        inst_id = instance_id or model_path.stem
+        inst_id = instance_id or _instance_id_from_path(model_path)
 
         self.console.print(
             f"[bold]optimaze[/] tuning [cyan]{inst_id}[/] "
