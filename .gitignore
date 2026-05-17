@@ -48,3 +48,4 @@ data/logs/
 # Local secrets
 .env
 *.key
+dist/
