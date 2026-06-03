@@ -104,7 +104,12 @@ def run_param_trial(spec: TrialSpec, env: Any | None = None) -> TrialOutcome:
 
             ConfigSpace().apply_to_model(model, spec.config)
 
+            # Measure the solve with our own wall clock. Gurobi's model.Runtime
+            # is unreliable under heavy system load (observed: 110s reported for
+            # an 8.9s solve), so we never trust it for the speedup metric.
+            solve_wall_start = time.perf_counter()
             model.optimize()
+            solve_time_s = time.perf_counter() - solve_wall_start
 
             status = int(model.Status)
             hit_time_limit = status == GRB.TIME_LIMIT
@@ -127,11 +132,6 @@ def run_param_trial(spec: TrialSpec, env: Any | None = None) -> TrialOutcome:
                 bb_nodes = int(model.NodeCount)
             except (gp.GurobiError, AttributeError):
                 bb_nodes = None
-
-            try:
-                solve_time_s = float(model.Runtime)
-            except (gp.GurobiError, AttributeError):
-                solve_time_s = time.perf_counter() - wall_start
 
             return TrialOutcome(
                 trial_id=spec.trial_id,

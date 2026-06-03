@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,7 @@ from typer.testing import CliRunner
 
 from optimaze import cli as cli_mod
 from optimaze.core.trial_store import TrialOutcome
+from optimaze.harness.eval_runner import EvalReport
 
 runner = CliRunner()
 
@@ -74,10 +76,91 @@ def test_version_prints_version() -> None:
     assert "0.4.0" in result.stdout
 
 
-def test_eval_is_placeholder() -> None:
-    result = runner.invoke(cli_mod.app, ["eval"])
-    assert result.exit_code == 1
-    assert "Phase 5" in result.stdout
+def test_eval_missing_catalog(tmp_path: Path) -> None:
+    missing = tmp_path / "nope.json"
+    result = runner.invoke(
+        cli_mod.app,
+        ["eval", "--catalog", str(missing), "--output", str(tmp_path / "out")],
+    )
+    assert result.exit_code == 2
+    assert "not found" in result.stdout.lower()
+
+
+def test_eval_writes_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text("[]")
+    out = tmp_path / "evalout"
+
+    captured: dict[str, Any] = {}
+
+    class _FakeLoader:
+        def __init__(self, catalog_path: Path) -> None:
+            captured["catalog"] = catalog_path
+
+    class _FakeRunner:
+        def __init__(self, **kwargs: Any) -> None:
+            captured["runner_kwargs"] = kwargs
+
+        def run_tier(self, tier: str, **kwargs: Any) -> EvalReport:
+            captured["tier"] = tier
+            return EvalReport(
+                tier=tier,
+                n_instances=2,
+                n_trials=8,
+                median_speedup=1.35,
+                pct_improved=0.5,
+                pct_optimal=1.0,
+                per_instance={
+                    "a": {
+                        "best_speedup": 1.6,
+                        "n_trials": 4,
+                        "baseline_time_s": 1.0,
+                        "best_time_s": 0.625,
+                        "best_status": 2,
+                    },
+                    "b": {
+                        "best_speedup": 1.1,
+                        "n_trials": 4,
+                        "baseline_time_s": 2.0,
+                        "best_time_s": 1.8,
+                        "best_status": 2,
+                    },
+                },
+            )
+
+    monkeypatch.setattr(cli_mod, "MIPLIBLoader", _FakeLoader)
+    monkeypatch.setattr(cli_mod, "EvalRunner", _FakeRunner)
+
+    result = runner.invoke(
+        cli_mod.app,
+        [
+            "eval",
+            "--tier",
+            "ci",
+            "--catalog",
+            str(catalog),
+            "--output",
+            str(out),
+            "--budget-per-instance",
+            "30",
+        ],
+    )
+
+    assert result.exit_code == 0, result.stdout
+    # ran the requested tier
+    assert captured["tier"] == "ci"
+    # --budget-per-instance is wired to the runner's per-trial timeout
+    assert captured["runner_kwargs"].get("timeout_per_trial_s") == 30
+    # machine-readable report serialized to disk
+    report_json = out / "eval_report.json"
+    assert report_json.exists()
+    data = json.loads(report_json.read_text())
+    assert data["tier"] == "ci"
+    assert data["n_instances"] == 2
+    assert data["median_speedup"] == 1.35
+    assert data["per_instance"]["a"]["best_speedup"] == 1.6
+    # human-readable summary too
+    assert (out / "eval_report.md").exists()
 
 
 def test_tune_missing_model(tmp_path: Path) -> None:

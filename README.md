@@ -1,6 +1,9 @@
 # optimaze
 
-**Auto-tune Gurobi MIP solver runs with a multi-agent bandit + retrieval system.**
+**A multi-agent system that auto-tunes Gurobi MIP solver runs.** A central
+orchestrator runs the optimization loop, coordinating specialized agents that
+propose a solver config, run it, and diff the result — converging on a faster
+Gurobi configuration for each model.
 
 [![PyPI](https://img.shields.io/pypi/v/optimaze)](https://pypi.org/project/optimaze/)
 ![Python](https://img.shields.io/badge/python-3.10+-blue)
@@ -8,16 +11,28 @@
 
 ## What this is
 
-`optimaze` is a multi-agent system that auto-tunes Gurobi MIP solver parameters
-on a per-instance basis. It combines a Thompson-sampling bandit over a 9-parameter
-config space, k-NN retrieval over a MIPLIB instance index (24-dimensional
-structural features), and an optional LLM proposer that injects creative
-out-of-distribution arms. Trials run in a pool of warm Gurobi worker
-subprocesses, and each run emits an auditable report explaining the winning
-config.
+`optimaze` wraps Gurobi in an **agentic tuning loop**. A central **orchestrator**
+runs the optimization loop and coordinates three specialized agents:
 
-Compared to `grbtune` (Gurobi's built-in exhaustive tuner), `optimaze` reads the
-model: it uses constraint-graph features and historical priors from similar
+- **Proposer** (tuning-strategy) — decides the next solver config to try. It runs a
+  Thompson-sampling bandit over a 9-parameter space (MIPFocus, presolve, cuts,
+  symmetry breaking, and more), seeded by k-NN retrieval over structurally similar
+  MIPLIB instances, with an optional LLM that injects creative out-of-distribution
+  configs.
+- **Solver runner** — executes each proposed config against the model in a pool of
+  warm Gurobi worker subprocesses and records the outcome: solve time, optimality
+  gap, and branch-and-bound nodes.
+- **Performance differ** — compares every run to the default-config baseline, updates
+  the proposer's beliefs, and writes an auditable report explaining *why* the winning
+  config won.
+
+The orchestrator loops until the time budget is spent or progress stalls. An
+automated **eval harness** scores runs against the MIPLIB benchmark suite, and every
+run emits structured logs plus a markdown report from day one — so you can always see
+what each agent did and why.
+
+Compared to `grbtune` (Gurobi's built-in exhaustive tuner), `optimaze` *reads the
+model*: it uses constraint-graph features and priors from structurally similar
 instances rather than starting from scratch.
 
 ## Install
@@ -242,7 +257,7 @@ If you use `optimaze` in academic work, please cite:
   title   = {optimaze: multi-agent auto-tuning for Gurobi MIP solvers},
   year    = {2026},
   version = {0.4.0},
-  url     = {https://github.com/danielpuri/optimaze}
+  url     = {https://github.com/danielpuri1901/optimaze-agent}
 }
 ```
 
