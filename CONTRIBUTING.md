@@ -7,8 +7,8 @@ for the full architectural picture before doing anything substantial.
 ## Setup
 
 ```bash
-git clone https://github.com/danielpuri/optimaze.git
-cd optimaze
+git clone https://github.com/danielpuri1901/optimaze-agent.git
+cd optimaze-agent
 pip install -e '.[dev,train,hosted-llm]'
 ```
 

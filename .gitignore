@@ -38,6 +38,7 @@ src/optimaze/artifacts/*.pt
 src/optimaze/artifacts/*.faiss
 src/optimaze/artifacts/*.parquet
 optimaze_out/
+eval_out/
 
 # Logs / data (catalog/baselines kept; logs not)
 data/logs/
@@ -48,4 +49,3 @@ data/logs/
 # Local secrets
 .env
 *.key
-dist/

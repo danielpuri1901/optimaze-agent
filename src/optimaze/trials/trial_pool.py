@@ -35,7 +35,19 @@ class _Result:
     error: str | None = None
 
 
+@dataclass
+class _Started:
+    """Emitted by a worker the moment it picks a job off its queue."""
+
+    job_id: str
+
+
 _SENTINEL = "__OPTIMAZE_STOP__"
+
+# Cap how many times a never-started job is re-queued after its worker dies.
+# Recovers genuinely-orphaned jobs while bounding a job that crashes the worker
+# before its _Started signal is processed (which would otherwise re-queue forever).
+_MAX_RESUBMITS = 3
 
 
 def _default_trial_runner(spec: TrialSpec, env: Any) -> TrialOutcome:
@@ -77,6 +89,7 @@ def _worker_loop(
             if item == _SENTINEL:
                 break
             job: _Job = item
+            out_q.put(_Started(job_id=job.job_id))
             try:
                 outcome = runner(job.spec, env)
                 out_q.put(_Result(job_id=job.job_id, outcome=outcome))
@@ -123,6 +136,8 @@ class _InFlight:
     future: Future
     worker_idx: int
     deadline: float
+    started: bool = False
+    attempts: int = 0
 
 
 class TrialPool:
@@ -186,13 +201,15 @@ class TrialPool:
         with self._lock:
             worker_idx = self._next_worker
             self._next_worker = (self._next_worker + 1) % self._n_workers
-            deadline = time.monotonic() + float(spec.timeout_s) + self._grace
+            # Deadline starts when the worker actually picks the job up (see the
+            # _Started handling in _reader_loop), NOT at submit time — otherwise a
+            # job waiting behind a slow one is killed before it ever runs.
             self._in_flight[job_id] = _InFlight(
                 job_id=job_id,
                 spec=spec,
                 future=future,
                 worker_idx=worker_idx,
-                deadline=deadline,
+                deadline=float("inf"),
             )
             self._in_qs[worker_idx].put(_Job(job_id=job_id, spec=spec))
         return future
@@ -208,6 +225,15 @@ class TrialPool:
                 continue
             except (EOFError, OSError):
                 return
+            if isinstance(item, _Started):
+                with self._lock:
+                    started = self._in_flight.get(item.job_id)
+                    if started is not None:
+                        started.started = True
+                        started.deadline = (
+                            time.monotonic() + float(started.spec.timeout_s) + self._grace
+                        )
+                continue
             if not isinstance(item, _Result):
                 continue
             with self._lock:
@@ -247,7 +273,7 @@ class TrialPool:
         crashed: list[_InFlight] = []
         with self._lock:
             for jid, info in list(self._in_flight.items()):
-                if info.worker_idx == idx:
+                if info.worker_idx == idx and info.started:
                     crashed.append(info)
                     self._in_flight.pop(jid, None)
             proc = self._workers[idx]
@@ -255,6 +281,9 @@ class TrialPool:
                 self._start_worker(idx)
         for info in crashed:
             info.future.set_result(_crash_outcome(info.spec, "worker crashed"))
+        # Jobs merely queued on the dead worker (never started) are re-queued,
+        # not lost.
+        self._resubmit_orphans(idx)
 
     def _kill_and_replace(self, idx: int) -> None:
         with self._lock:
@@ -272,6 +301,39 @@ class TrialPool:
         if not self._shutdown.is_set():
             with self._lock:
                 self._start_worker(idx)
+            self._resubmit_orphans(idx)
+
+    def _resubmit_orphans(self, idx: int) -> None:
+        """Re-queue not-yet-started jobs that were waiting on a killed/replaced worker.
+
+        The started job that triggered the kill is resolved by the caller; only
+        jobs still waiting in that worker's queue are moved to a live worker.
+        Without this, replacing a worker silently drops its queued jobs.
+        """
+        if self._shutdown.is_set():
+            return
+        give_up: list[_InFlight] = []
+        with self._lock:
+            orphans = [
+                info
+                for info in self._in_flight.values()
+                if info.worker_idx == idx and not info.started
+            ]
+            for info in orphans:
+                self._in_flight.pop(info.job_id, None)
+            for info in orphans:
+                if info.attempts >= _MAX_RESUBMITS:
+                    give_up.append(info)
+                    continue
+                info.attempts += 1
+                new_idx = self._next_worker
+                self._next_worker = (self._next_worker + 1) % self._n_workers
+                info.worker_idx = new_idx
+                info.deadline = float("inf")
+                self._in_qs[new_idx].put(_Job(job_id=info.job_id, spec=info.spec))
+                self._in_flight[info.job_id] = info
+        for info in give_up:
+            info.future.set_result(_crash_outcome(info.spec, "worker crashed"))
 
     def shutdown(self, wait: bool = True, kill_after_s: float = 5.0) -> None:
         if self._shutdown.is_set():

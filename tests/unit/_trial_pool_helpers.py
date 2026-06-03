@@ -60,3 +60,14 @@ def slow_runner(spec: TrialSpec, env: Any) -> TrialOutcome:  # noqa: ARG001
 
 def slow_factory() -> Any:
     return slow_runner
+
+
+def blocker_runner(spec: TrialSpec, env: Any) -> TrialOutcome:  # noqa: ARG001
+    sleep_s = spec.config.get("sleep_s")
+    if sleep_s:
+        time.sleep(float(sleep_s))
+    return _outcome(spec, objective=float(spec.config.get("Method", 0)))
+
+
+def blocker_factory() -> Any:
+    return blocker_runner

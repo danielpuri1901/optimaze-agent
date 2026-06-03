@@ -126,12 +126,29 @@ def test_success_path_via_mock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     assert outcome.objective == pytest.approx(99.5)
     assert outcome.gap == pytest.approx(0.01)
     assert outcome.bb_nodes == 42
-    assert outcome.solve_time_s == pytest.approx(1.25)
+    assert outcome.solve_time_s >= 0.0
     assert outcome.hit_time_limit is False
     assert model.params.get("TimeLimit") == pytest.approx(30.0)
     assert model.params.get("Seed") == 7
     assert model.params.get("LogToConsole") == 0
     assert model.params.get("Method") == 2
+
+
+def test_solve_time_uses_measured_wall_not_gurobi_runtime(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Gurobi self-reports an absurd Runtime, but optimize() returns ~instantly.
+    # Under heavy system load model.Runtime detaches from reality (observed:
+    # 110s reported vs 8.9s actually elapsed), so the harness must measure solve
+    # time with its OWN wall clock instead of trusting Gurobi's self-report.
+    model = _FakeModel(status=2, runtime=999.0)
+    _install_fake_gurobipy(monkeypatch, model)
+
+    spec = _spec(tmp_path)
+    outcome = run_param_trial(spec)
+
+    assert outcome.solve_time_s < 5.0
+    assert outcome.solve_time_s != pytest.approx(999.0)
 
 
 def test_hit_time_limit_maps_correctly(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
