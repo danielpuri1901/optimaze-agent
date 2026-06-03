@@ -16,6 +16,7 @@ from optimaze.core.config_space import ConfigSpace
 from optimaze.core.orchestrator import Orchestrator
 from optimaze.core.trial_store import TrialStore
 from optimaze.harness.eval_runner import EvalReport, EvalRunner
+from optimaze.harness.index_builder import build_instance_index
 from optimaze.harness.miplib_loader import MIPLIBLoader
 
 app = typer.Typer(help="optimaze — AI agent that auto-tunes Gurobi MIP solver runs")
@@ -173,6 +174,36 @@ def _render_eval_md(report: EvalReport) -> str:
         be_s = f"{be:.3f}" if isinstance(be, (int, float)) else "—"
         lines.append(f"| {name} | {bs_s} | {bt_s} | {be_s} | {nt} |")
     return "\n".join(lines) + "\n"
+
+
+@app.command(name="build-index")
+def build_index(
+    tier: str | None = typer.Option(
+        None, "--tier", help="MIPLIB tier to index: dev | ci | benchmark (default: all)"
+    ),
+    catalog: Path = typer.Option(Path("data/miplib_catalog.json")),
+    index_dir: Path = typer.Option(Path("./optimaze_index"), "--index-dir"),
+    normalizer: Path = typer.Option(Path("./optimaze_index/normalizer.npz"), "--normalizer"),
+) -> None:
+    """Build the k-NN retrieval index + feature normalizer from a MIPLIB catalog."""
+    if not catalog.exists():
+        console.print(f"[red]error[/]: catalog file not found: {catalog}")
+        raise typer.Exit(code=2)
+
+    loader = MIPLIBLoader(catalog)
+    result = build_instance_index(
+        loader,
+        index_dir,
+        normalizer,
+        tier=tier,
+        on_progress=lambda name: console.print(f"  embedding [dim]{name}[/]"),
+    )
+    console.print(
+        f"\n[bold green]done[/] — indexed {result.n_instances} instances "
+        f"(skipped {result.n_skipped})"
+    )
+    console.print(f"index:      [cyan]{result.index_dir}[/]")
+    console.print(f"normalizer: [cyan]{result.normalizer_path}[/]")
 
 
 @app.command()

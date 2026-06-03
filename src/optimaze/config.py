@@ -14,6 +14,7 @@ LLMBackend = Literal["qwen-local", "anthropic", "openai"]
 _ARTIFACT_PREFIX = "optimaze_prefix.pt"
 _ARTIFACT_INDEX = "instance_index.faiss"
 _ARTIFACT_OUTCOMES = "trial_outcomes.parquet"
+_ARTIFACT_NORMALIZER = "instance_normalizer.npz"
 
 
 def _packaged_artifact(name: str) -> Path:
@@ -35,6 +36,7 @@ class OptimazeConfig(BaseModel):
     soft_prefix_path: Path | None = Field(default=None)
     instance_index_path: Path | None = Field(default=None)
     trial_outcomes_path: Path | None = Field(default=None)
+    normalizer_path: Path | None = Field(default=None)
 
     default_budget_seconds: int = 600
     default_trial_timeout_seconds: int = 120
@@ -51,6 +53,8 @@ class OptimazeConfig(BaseModel):
             self.instance_index_path = self.artifact_path(_ARTIFACT_INDEX)
         if self.trial_outcomes_path is None:
             self.trial_outcomes_path = self.artifact_path(_ARTIFACT_OUTCOMES)
+        if self.normalizer_path is None:
+            self.normalizer_path = self.artifact_path(_ARTIFACT_NORMALIZER)
 
     @staticmethod
     def artifact_path(name: str) -> Path:
@@ -71,6 +75,8 @@ class OptimazeConfig(BaseModel):
             kwargs["soft_prefix_path"] = Path(v)
         if v := env.get("OPTIMAZE_INSTANCE_INDEX_PATH"):
             kwargs["instance_index_path"] = Path(v)
+        if v := env.get("OPTIMAZE_NORMALIZER_PATH"):
+            kwargs["normalizer_path"] = Path(v)
         if v := env.get("OPTIMAZE_TRIAL_OUTCOMES_PATH"):
             kwargs["trial_outcomes_path"] = Path(v)
         if v := env.get("OPTIMAZE_DEFAULT_BUDGET_SECONDS"):

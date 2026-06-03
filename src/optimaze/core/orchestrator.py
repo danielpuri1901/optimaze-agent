@@ -78,7 +78,7 @@ class Orchestrator:
 
         self.instance_index = instance_index if instance_index is not None else self._load_index()
         self.trial_store = trial_store if trial_store is not None else TrialStore()
-        self.embedder = embedder or InstanceEmbedder()
+        self.embedder = embedder or InstanceEmbedder(normalizer_path=self.config.normalizer_path)
         self.perf_differ = perf_differ or PerfDiffer(llm_client=self._llm_client)
         self.proposer = proposer or BanditProposer(
             self.config_space,

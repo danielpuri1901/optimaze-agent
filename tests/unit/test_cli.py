@@ -321,6 +321,59 @@ def test_tune_repo_invokes_commit_artifacts(
     assert calls["artifacts"].trials_jsonl.name == "trials.jsonl"
 
 
+def test_build_index_missing_catalog(tmp_path: Path) -> None:
+    result = runner.invoke(
+        cli_mod.app, ["build-index", "--catalog", str(tmp_path / "nope.json")]
+    )
+    assert result.exit_code == 2
+    assert "not found" in result.stdout.lower()
+
+
+def test_build_index_invokes_builder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from optimaze.harness.index_builder import IndexBuildResult
+
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text("[]")
+    captured: dict[str, Any] = {}
+
+    class _FakeLoader:
+        def __init__(self, catalog_path: Path) -> None:
+            captured["catalog"] = catalog_path
+
+    def _fake_build(
+        loader: Any, index_dir: Any, normalizer: Any, *, tier: Any = None, **kwargs: Any
+    ) -> IndexBuildResult:
+        captured["tier"] = tier
+        captured["index_dir"] = index_dir
+        return IndexBuildResult(
+            n_instances=5,
+            n_skipped=1,
+            index_dir=Path(index_dir),
+            normalizer_path=Path(normalizer),
+        )
+
+    monkeypatch.setattr(cli_mod, "MIPLIBLoader", _FakeLoader)
+    monkeypatch.setattr(cli_mod, "build_instance_index", _fake_build)
+
+    result = runner.invoke(
+        cli_mod.app,
+        [
+            "build-index",
+            "--tier",
+            "dev",
+            "--catalog",
+            str(catalog),
+            "--index-dir",
+            str(tmp_path / "idx"),
+            "--normalizer",
+            str(tmp_path / "n.npz"),
+        ],
+    )
+    assert result.exit_code == 0, result.stdout
+    assert captured["tier"] == "dev"
+    assert "indexed 5" in result.stdout
+
+
 class _StubLLM:
     name = "stub"
     supports_soft_prefix = False
