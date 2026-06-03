@@ -6,12 +6,35 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Planned for v0.4.1
+### Planned for v0.4.2
 - Ship the trained soft-prompt artifact `optimaze_prefix.pt` in the wheel.
 - ML-eval report: tuning quality on the ci-tier (50 MIPLIB instances), with
   soft-prompt ablation vs. hard-prompt fallback.
 - Polish `formulation_trial` and plumb it through the CLI behind
   `--model-source` for `.py` Gurobi models.
+
+## [0.4.1] - 2026-06-03
+
+### Added
+- `optimaze eval` is implemented — runs the active-learning harness over a
+  MIPLIB tier and writes `eval_report.{json,md}` (was a Phase-5 stub).
+- `optimaze build-index` — builds the faiss retrieval index and fits/saves the
+  feature normalizer from a MIPLIB catalog.
+
+### Fixed
+- Solve time is measured with the harness's own wall clock instead of
+  `model.Runtime`, which diverged from real elapsed time under system load
+  (observed: 110s reported for an 8.9s solve).
+- Trial-pool watchdog no longer kills jobs merely queued behind a slow trial;
+  per-job deadlines start when a job runs, and jobs orphaned by a worker kill
+  are re-queued.
+- `--repo` calls the real `GitCommitter.commit_artifacts` (previously a
+  non-existent method, so the feature silently no-op'd).
+- The instance embedder loads the fitted normalizer, so k-NN retrieval is no
+  longer dominated by raw instance size.
+
+### Changed
+- README leads with the multi-agent loop framing; fixed stale repo URLs.
 
 ### Planned for v0.5
 - Four named formulation rewrites (aggregate constraints, eliminate

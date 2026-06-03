@@ -118,7 +118,7 @@ Presolve=2 (vs -1), Symmetry=0 (vs -1), VarBranch=3 (vs -1).
 
 Headline: **23.32% wall-clock improvement on `markshare_4_0` with 4 trials**
 (0.308s → 0.236s). This is one instance, not a benchmark sweep; broader
-ML-eval numbers will land alongside the trained soft prefix in v0.4.1.
+ML-eval numbers will land alongside the trained soft prefix in v0.4.2.
 
 `optimaze_out/` also contains:
 
@@ -179,7 +179,7 @@ ActiveLearningHarness (Bayesian acquisition picks informative trials)
         SoftPromptTrainer (PEFT prefix tuning over Qwen2.5-7B, ~20 tokens)
             │
             ▼
-        optimaze_prefix.pt   (lands in v0.4.1)
+        optimaze_prefix.pt   (lands in v0.4.2)
 ```
 
 The offline pipeline ships in the wheel under `optimaze.harness` and
@@ -220,7 +220,7 @@ This is the first release of the v2 rewrite. Honest scope:
   templates. Production-ready as creative proposers.
 - **Trained soft-prompt artifact (`optimaze_prefix.pt`):** **not yet shipped.**
   The training code (`optimaze.training`) is included but the artifact lands
-  in v0.4.1. v0.4.0 ships with a hard-prompt fallback in `BanditProposer` and
+  in v0.4.2. v0.4.0 ships with a hard-prompt fallback in `BanditProposer` and
   `QwenLocalClient` that works without a GPU and without the prefix file.
 - **Formulation rewriting (`.py` input):** `formulation/rewriter.py` is
   in-tree but the CLI path is param-only in v0.4.0. v0.5 is when the four
@@ -229,7 +229,7 @@ This is the first release of the v2 rewrite. Honest scope:
 
 If you're evaluating `optimaze` against `grbtune`: the differentiator at this
 version is cold-start + retrieval + auditable rationales. Soft-prompt
-specialisation is the v0.4.1 differentiator.
+specialisation is the v0.4.2 differentiator.
 
 ## Roadmap
 
@@ -237,7 +237,7 @@ See the full design spec at
 [`docs/superpowers/specs/2026-05-17-optimaze-v2-design.md`](docs/superpowers/specs/2026-05-17-optimaze-v2-design.md),
 section 15 (out of scope for v1) and section 18 (build order).
 
-- **v0.4.1** — Trained soft-prompt artifact (`optimaze_prefix.pt`) shipped in
+- **v0.4.2** — Trained soft-prompt artifact (`optimaze_prefix.pt`) shipped in
   the wheel. ML-eval reports (≥60% of ci-tier instances ≥10% faster vs.
   default). Soft-prompt ablation numbers.
 - **v0.5** — `formulation_trial` plumbed through CLI: four named rewrite
@@ -256,7 +256,7 @@ If you use `optimaze` in academic work, please cite:
   author  = {Puri, Daniel},
   title   = {optimaze: multi-agent auto-tuning for Gurobi MIP solvers},
   year    = {2026},
-  version = {0.4.0},
+  version = {0.4.1},
   url     = {https://github.com/danielpuri1901/optimaze-agent}
 }
 ```

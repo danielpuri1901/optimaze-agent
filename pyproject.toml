@@ -1,6 +1,6 @@
 [project]
 name = "optimaze"
-version = "0.4.0"
+version = "0.4.1"
 description = "AI agent that auto-tunes Gurobi MIP solver runs via parameter tuning + formulation rewriting, with a soft-prompt-specialized proposer trained on MIPLIB."
 readme = "README.md"
 license = { text = "MIT" }

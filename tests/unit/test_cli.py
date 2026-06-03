@@ -73,7 +73,7 @@ class _FakeOrch:
 def test_version_prints_version() -> None:
     result = runner.invoke(cli_mod.app, ["version"])
     assert result.exit_code == 0
-    assert "0.4.0" in result.stdout
+    assert "0.4.1" in result.stdout
 
 
 def test_eval_missing_catalog(tmp_path: Path) -> None:
