@@ -229,13 +229,30 @@ def test_tune_no_llm_flag_disables_client(
     assert called["build"] == 0
 
 
-def test_tune_with_repo_skips_when_committer_missing(
+def test_tune_repo_failure_is_graceful(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # A git failure during --repo must degrade to a warning, not crash the tune
+    # (and must not hit the network in unit tests).
+    import optimaze.integrations.git_committer as gc_mod
+
     model = tmp_path / "toy.mps"
     model.write_text("dummy")
     monkeypatch.setattr(cli_mod, "Orchestrator", _FakeOrch)
-    monkeypatch.setattr(cli_mod, "build_client", lambda backend, **kw: _StubLLM())
+
+    class _BoomCommitter:
+        def __init__(self, repo_url: str, **kwargs: Any) -> None: ...
+
+        def __enter__(self) -> "_BoomCommitter":
+            return self
+
+        def __exit__(self, *exc: object) -> None:
+            return None
+
+        def commit_artifacts(self, *args: Any, **kwargs: Any) -> None:
+            raise RuntimeError("git exploded")
+
+    monkeypatch.setattr(gc_mod, "GitCommitter", _BoomCommitter)
 
     result = runner.invoke(
         cli_mod.app,
@@ -249,8 +266,59 @@ def test_tune_with_repo_skips_when_committer_missing(
             str(tmp_path / "out"),
         ],
     )
-    # Should not crash even if GitCommitter is missing.
     assert result.exit_code == 0
+    assert "git commit failed" in result.stdout
+
+
+def test_tune_repo_invokes_commit_artifacts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # --repo must call the real GitCommitter API (commit_artifacts), not the
+    # non-existent commit_tuning_result, which silently no-op'd via the warning path.
+    import optimaze.integrations.git_committer as gc_mod
+
+    model = tmp_path / "toy.mps"
+    model.write_text("dummy")
+    monkeypatch.setattr(cli_mod, "Orchestrator", _FakeOrch)
+
+    calls: dict[str, Any] = {}
+
+    class _FakeCommitter:
+        def __init__(self, repo_url: str, **kwargs: Any) -> None:
+            calls["repo"] = repo_url
+
+        def __enter__(self) -> "_FakeCommitter":
+            return self
+
+        def __exit__(self, *exc: object) -> None:
+            return None
+
+        def commit_artifacts(
+            self, artifacts: Any, instance_id: str, rationale_short: str
+        ) -> None:
+            calls["instance_id"] = instance_id
+            calls["artifacts"] = artifacts
+            calls["rationale"] = rationale_short
+
+    monkeypatch.setattr(gc_mod, "GitCommitter", _FakeCommitter)
+
+    result = runner.invoke(
+        cli_mod.app,
+        [
+            "tune",
+            str(model),
+            "--no-llm",
+            "--repo",
+            "git@example.com:foo/bar.git",
+            "--output",
+            str(tmp_path / "out"),
+        ],
+    )
+    assert result.exit_code == 0, result.stdout
+    assert calls.get("repo") == "git@example.com:foo/bar.git"
+    assert calls.get("instance_id") == "toy"
+    assert calls["artifacts"].best_config_json.name == "best_config.json"
+    assert calls["artifacts"].trials_jsonl.name == "trials.jsonl"
 
 
 class _StubLLM:

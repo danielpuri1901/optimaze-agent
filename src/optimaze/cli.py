@@ -77,7 +77,7 @@ def tune(
 
     if repo:
         try:
-            from optimaze.integrations.git_committer import GitCommitter  # type: ignore
+            from optimaze.integrations.git_committer import CommitArtifacts, GitCommitter
         except Exception as exc:
             console.print(
                 f"[yellow]warning[/]: GitCommitter unavailable ({exc}); "
@@ -85,7 +85,21 @@ def tune(
             )
         else:
             try:
-                GitCommitter(repo).commit_tuning_result(result, output_dir)
+                artifacts = CommitArtifacts(
+                    best_config_json=output_dir / "best_config.json",
+                    tuning_report_md=output_dir / "tuning_report.md",
+                    trials_jsonl=output_dir / "trials.jsonl",
+                )
+                with GitCommitter(repo) as committer:
+                    commit_result = committer.commit_artifacts(
+                        artifacts,
+                        instance_id=model_path.stem,
+                        rationale_short=(result.rationale or "")[:200],
+                    )
+                if commit_result is not None and commit_result.pr_url:
+                    console.print(f"opened PR: [cyan]{commit_result.pr_url}[/]")
+                elif commit_result is not None and commit_result.pushed:
+                    console.print(f"pushed branch [cyan]{commit_result.branch_name}[/]")
             except Exception as exc:
                 console.print(f"[yellow]warning[/]: git commit failed: {exc}")
 
